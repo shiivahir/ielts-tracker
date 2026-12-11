@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IELTS 30-Day Tracker | Study & Practice</title>
+<meta name="description" content="A 30-day IELTS study tracker with an AI writing and reading practice lab.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232d6a4f'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='Georgia,serif' font-size='18' fill='%23f7f5f0'%3EI%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="style.css?v=4">
+</head>
+<body>
+
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:4px;">
+    <span class="topbar-title">IELTS Tracker</span>
+    <span class="topbar-sub">30-Day Master Plan</span>
+  </div>
+  <div class="topbar-right">
+    <button class="offline-lab-btn" onclick="openOfflineLab()" title="Open Offline Test Lab">🧪 Offline Lab</button>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+      <span class="progress-label" id="prog-label">0 / 30 days</span>
+    </div>
+    <button class="export-btn" onclick="exportCSV()">Export to Excel</button>
+    <button class="help-nav-btn" id="help-btn" onclick="openHelpSupport()">Help &amp; Support</button>
+  </div>
+</div>
+
+<main class="main">
+  <div class="sidebar" id="sidebar"></div>
+  <div class="content">
+    <div class="mobile-day-wrap">
+      <label class="mobile-day-label" for="mobile-day-select">Select Study Day</label>
+      <select id="mobile-day-select" class="mobile-day-select" aria-label="Select Study Day" onchange="showDay(Number(this.value))"><option value="1">Day 1 — Diagnostic Test</option></select>
+    </div>
+    <div id="day-view">
+      <div class="day-header">
+        <div class="day-header-top">
+          <div>
+            <div class="day-number" id="v-daynum">Day 1</div>
+            <div class="day-title" id="v-title">Diagnostic Test</div>
+          </div>
+          <div class="day-phase-badge" id="v-phase">Phase 1 · Foundation</div>
+        </div>
+      </div>
+
+      <div class="section-label">Scores</div>
+      <div class="scores-grid">
+        <div class="score-card"><div class="score-card-label">Task 1 Band</div><input class="score-card-input" id="sc-t1" type="text" maxlength="3" placeholder="—" oninput="autoSave()"><div class="score-card-hint">e.g. 6.0</div></div>
+        <div class="score-card"><div class="score-card-label">Task 2 Band</div><input class="score-card-input" id="sc-t2" type="text" maxlength="3" placeholder="—" oninput="autoSave()"><div class="score-card-hint">e.g. 5.5</div></div>
+        <div class="score-card"><div class="score-card-label">Writing Overall</div><input class="score-card-input" id="sc-wr" type="text" maxlength="3" placeholder="—" oninput="autoSave()"><div class="score-card-hint">avg of T1+T2</div></div>
+        <div class="score-card"><div class="score-card-label">Listening Band</div><input class="score-card-input" id="sc-li" type="text" maxlength="3" placeholder="—" oninput="autoSave()"><div class="score-card-hint">e.g. 7.0</div></div>
+        <div class="score-card"><div class="score-card-label">Reading Band</div><input class="score-card-input" id="sc-rd" type="text" maxlength="3" placeholder="—" oninput="autoSave()"><div class="score-card-hint">e.g. 6.5</div></div>
+        <div class="score-card"><div class="score-card-label">Est. Overall</div><input class="score-card-input" id="sc-ov" type="text" maxlength="3" placeholder="—" oninput="autoSave()"><div class="score-card-hint">all 4 skills</div></div>
+      </div>
+
+      <div class="section-label">Skill Self-Rating</div>
+      <div class="skills-grid">
+        <div class="skill-row"><div class="skill-name">Listening</div><div class="skill-btns" id="sk-l"><button class="skill-btn" onclick="setSkill('l','weak',this)">Weak</button><button class="skill-btn" onclick="setSkill('l','ok',this)">OK</button><button class="skill-btn" onclick="setSkill('l','strong',this)">Strong</button></div></div>
+        <div class="skill-row"><div class="skill-name">Reading</div><div class="skill-btns" id="sk-r"><button class="skill-btn" onclick="setSkill('r','weak',this)">Weak</button><button class="skill-btn" onclick="setSkill('r','ok',this)">OK</button><button class="skill-btn" onclick="setSkill('r','strong',this)">Strong</button></div></div>
+        <div class="skill-row"><div class="skill-name">Writing</div><div class="skill-btns" id="sk-w"><button class="skill-btn" onclick="setSkill('w','weak',this)">Weak</button><button class="skill-btn" onclick="setSkill('w','ok',this)">OK</button><button class="skill-btn" onclick="setSkill('w','strong',this)">Strong</button></div></div>
+        <div class="skill-row"><div class="skill-name">Speaking</div><div class="skill-btns" id="sk-s"><button class="skill-btn" onclick="setSkill('s','weak',this)">Weak</button><button class="skill-btn" onclick="setSkill('s','ok',this)">OK</button><button class="skill-btn" onclick="setSkill('s','strong',this)">Strong</button></div></div>
+      </div>
+
+      <div class="claude-note">
+        <div class="claude-note-label">Suggestion</div>
+        <div class="claude-note-text" id="v-claude-note">Complete this day to see the observation.</div>
+      </div>
+
+      <div class="notes-wrap">
+        <div class="section-label" style="margin-bottom:8px;">Your Notes — What was hard today?</div>
+        <textarea class="notes-textarea" id="notes-input" placeholder="Write anything — what felt difficult, what confused you, what you want to revisit tomorrow..." oninput="autoSave()"></textarea>
+      </div>
+
+      <div class="save-row">
+        <button class="save-btn" id="save-btn" onclick="saveDay()">Mark Day Complete</button>
+        <span class="save-msg" id="save-msg">Saved!</span>
+      </div>
+    </div>
+
+    <hr class="divider">
+
+    <div class="review-section">
+      <div class="section-label" style="margin-bottom:12px;">Overall Band Progress</div>
+      <div class="chart-wrap"><div class="chart-inner"><canvas id="band-chart"></canvas></div></div>
+    </div>
+
+    <div class="review-section">
+      <div class="section-label" style="margin-bottom:12px;">Full 30-Day Log</div>
+      <div id="review-table-wrap"><div class="empty-state">No days completed yet. Start filling in your daily scores above.</div></div>
+    </div>
+  </div>
+</main>
+
+<script src="app.js?v=4" defer></script>
+
+<script src="practice.js?v=4" defer></script>
+<script src="ai-lab.js?v=4" defer></script>
+<script src="offline-lab.js?v=4" defer></script>
+<script src="help-support.js?v=4" defer></script>
+</body>
+</html>

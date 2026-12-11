@@ -1,0 +1,13 @@
+{
+  "name": "ielts-30-day-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "30-day IELTS study tracker with an AI writing/reading practice lab",
+  "scripts": {
+    "start": "npx --yes serve . -p 8000",
+    "test": "node verify.js"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}
