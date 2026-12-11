@@ -1,4 +1,4 @@
-# IELTS Tracker &#
+# IELTS Tracker 
 
 ## 30-Day Master Plan for IELTS
 
