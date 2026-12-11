@@ -1,4 +1,4 @@
-# IELTS Tracker&#
+# IELTS Tracker &#
 
 ## 30-Day Master Plan for IELTS
 
@@ -179,6 +179,7 @@ ielts-tracker-v2/
 - A modern web browser.
 - Python 3 or Node.js (for a local development server).
 - An AI API key only if you want to use live AI evaluation.
+- Or visit https://ielts-tracker-wheat.vercel.app
 
 ### Option A: Python
 
