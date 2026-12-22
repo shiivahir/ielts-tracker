@@ -12,7 +12,7 @@
   /* TOP BAR */
   .topbar { background:var(--text); color:#f7f5f0; padding:0 28px; height:52px; display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
   .topbar-title { font-family:'DM Serif Display',serif; font-size:18px; letter-spacing:.01em; }
-  .topbar-sub { font-size:12px; opacity:.5; margin-left:10px; }
+  .topbar-sub { font-size:12px; opacity:.78; margin-left:10px; }
   .topbar-right { display:flex; align-items:center; gap:10px; }
   .export-btn { font-family:'DM Sans',sans-serif; font-size:12px; font-weight:500; padding:6px 14px; background:transparent; border:1px solid rgba(247,245,240,.3); color:#f7f5f0; border-radius:6px; cursor:pointer; transition:all .15s; }
   .export-btn:hover { background:rgba(247,245,240,.1); }
@@ -21,13 +21,13 @@
   .progress-wrap { display:flex; align-items:center; gap:8px; }
   .progress-track { width:120px; height:4px; background:rgba(247,245,240,.2); border-radius:2px; overflow:hidden; }
   .progress-fill { height:4px; background:#6ee7b7; border-radius:2px; transition:width .5s; }
-  .progress-label { font-size:11px; opacity:.6; min-width:50px; }
+  .progress-label { font-size:11px; opacity:.82; min-width:50px; }
 
   /* LAYOUT */
   .main { display:flex; flex:1; min-height:0; }
   .sidebar { width:220px; flex-shrink:0; background:var(--surface); border-right:1px solid var(--border); overflow-y:auto; padding:16px 10px; }
   .phase-label { font-size:9px; font-weight:600; text-transform:uppercase; letter-spacing:.1em; color:var(--text3); padding:10px 8px 5px; }
-  .day-item { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:7px; cursor:pointer; transition:background .12s; margin-bottom:2px; }
+  .day-item { display:flex; align-items:center; gap:8px; width:100%; border:none; background:transparent; text-align:left; font:inherit; color:inherit; padding:7px 8px; border-radius:7px; cursor:pointer; transition:background .12s; margin-bottom:2px; }
   .day-item:hover { background:var(--surface2); }
   .day-item.active { background:var(--text); color:#f7f5f0; }
   .day-item.done .day-item-num { background:var(--accent); color:#fff; }
@@ -57,8 +57,10 @@
   .section-label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.1em; color:var(--text3); margin:0 0 10px; }
   .scores-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:24px; }
   .score-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px 12px; }
-  .score-card-label { font-size:10px; color:var(--text3); margin-bottom:6px; }
-  .score-card-input { font-family:'DM Serif Display',serif; font-size:28px; color:var(--text); width:100%; border:none; background:transparent; outline:none; padding:0; }
+  .score-card-label { display:block; font-size:10px; color:var(--text3); margin-bottom:6px; }
+  .score-card-input { font-family:'DM Serif Display',serif; font-size:28px; color:var(--text); width:100%; border:none; background:transparent; outline:none; padding:0; border-radius:4px; }
+  .score-card-input:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .day-item:focus-visible, .skill-btn:focus-visible, .save-btn:focus-visible, .export-btn:focus-visible, .offline-lab-btn:focus-visible, .notes-textarea:focus-visible, .mobile-day-select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   .score-card-input::placeholder { color:var(--border2); }
   .score-card-hint { font-size:10px; color:var(--text3); margin-top:4px; }
 

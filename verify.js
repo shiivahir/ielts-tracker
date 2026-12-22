@@ -90,12 +90,11 @@ const saveKey = async (key, prov = 'auto', model = '') => { $('#ai-prov').value 
       csv = implSym ? w.__blob[implSym]._buffer.toString('utf8') : '';
     } catch(e) { csv = ''; }
   }
-  ok('CSV export: filename + valid quote escaping', w.__dl === 'IELTS_30Day_Tracker.csv' && csv.includes('""quoted""') && csv.split('\n').length === 31, csv.slice(0, 200));
-
+  ok('CSV export: filename + valid quote escaping (no double-escaping)', w.__dl === 'IELTS_30Day_Tracker.csv' && csv.includes('a, ""quoted""') && !csv.includes('""""quoted""""') && csv.split('\n').length === 31, csv.slice(0, 200));
 
   // ---- AI lab shell ----
   ok('AI Lab button + hidden panel', $('#ai-fab') && $('#ai-panel').hidden);
-  click('#ai-fab'); ok('panel opens', !$('#ai-panel').hidden);
+  click('#ai-fab'); ok('panel opens with Coming Soon notification', !$('#ai-panel').hidden && !$('#ai-notice').hidden && $('#ai-notice').textContent.includes('Coming Soon'));
   ok('7 tabs', d.querySelectorAll('#ai-panel nav button').length === 7);
   tab('tests'); click('#ai-runtests');
   const tr = $('#ai-tres').textContent;
@@ -132,13 +131,13 @@ const saveKey = async (key, prov = 'auto', model = '') => { $('#ai-prov').value 
   ok('anthropic detected, whitespace/quotes stripped', w.sessionStorage.getItem('ielts_api_key') === 'sk-ant-abc123' && w.sessionStorage.getItem('ielts_prov') === 'anthropic');
   calls.length = 0; click('#ai-test'); await tick();
   let c = calls[0];
-  ok('anthropic request shape', c && c.url === 'https://api.anthropic.com/v1/messages' && c.headers['x-api-key'] === 'sk-ant-abc123' && c.headers['anthropic-version'] && c.headers['anthropic-dangerous-direct-browser-access'] === 'true' && c.body.model === 'claude-sonnet-5-5' && c.body.system, JSON.stringify(c));
+  ok('anthropic request shape', c && c.url === 'https://api.anthropic.com/v1/messages' && c.headers['x-api-key'] === 'sk-ant-abc123' && c.headers['anthropic-version'] && c.headers['anthropic-dangerous-direct-browser-access'] === 'true' && c.body.model === 'claude-sonnet-4-20250514' && c.body.system, JSON.stringify(c));
   ok('anthropic test shows Connected', $('#ai-st').textContent.includes('Connected') && $('#ai-st').textContent.includes('Anthropic'), $('#ai-st').textContent);
   await saveKey('AIzaSyTEST123'); calls.length = 0; click('#ai-test'); await tick(); c = calls[0];
-  ok('gemini request shape', c && c.url === 'https://generativelanguage.googleapis.com/v1beta/interactions' && c.headers['x-goog-api-key'] === 'AIzaSyTEST123' && c.body.model === 'gemini-3.8-flash' && typeof c.body.input === 'string' && c.body.input.includes('Say OK'), JSON.stringify(c));
+  ok('gemini request shape', c && c.url === 'https://generativelanguage.googleapis.com/v1beta/interactions' && c.headers['x-goog-api-key'] === 'AIzaSyTEST123' && c.body.model === 'gemini-2.5-flash' && typeof c.body.input === 'string' && c.body.input.includes('Say OK'), JSON.stringify(c));
   ok('gemini test shows Connected', $('#ai-st').textContent.includes('Google Gemini'));
   await saveKey('xai-TEST123'); calls.length = 0; click('#ai-test'); await tick(); c = calls[0];
-  ok('grok request shape', c && c.url === 'https://api.x.ai/v1/chat/completions' && c.headers.authorization === 'Bearer xai-TEST123' && c.body.model === 'grok-4.3' && c.body.messages[0].role === 'system', JSON.stringify(c));
+  ok('grok request shape', c && c.url === 'https://api.x.ai/v1/chat/completions' && c.headers.authorization === 'Bearer xai-TEST123' && c.body.model === 'grok-3-mini' && c.body.messages[0].role === 'system', JSON.stringify(c));
   await saveKey('xai-TEST123', 'auto', 'my-custom-model'); calls.length = 0; click('#ai-test'); await tick();
   ok('custom model override', calls[0] && calls[0].body.model === 'my-custom-model');
   await saveKey('AIzaSyTEST123', 'grok'); 
@@ -168,7 +167,7 @@ const saveKey = async (key, prov = 'auto', model = '') => { $('#ai-prov').value 
   ok('push button visible', !$('#ai-push').hidden);
   d.getElementById('ditem-6').click(); // Writing Task 2 day; type=2 default
   click('#ai-push'); 
-  ok('score pushed to Task 2 field + saved', $('#sc-t2').value === '6.5' && JSON.parse(w.localStorage.getItem('ielts30_tracker_v1'))[6].t2 === '6.5');
+  ok('score pushed to Task 2 field + saved (feedback preserved)', $('#sc-t2').value === '6.5' && JSON.parse(w.localStorage.getItem('ielts30_tracker_v1'))[6].t2 === '6.5' && $('#ai-res').textContent.includes('Writing band: 6.5') && $('#ai-push-st').textContent.includes('Score added'));
   override = async (u) => ({ ok: true, status: 200, json: async () => wrap(u, JSON.stringify({ bands: { TA: 10, CC: 6, LR: 6, GRA: 6 } })) });
   click('#ai-check'); await tick();
   ok('invalid AI scores rejected', $('#ai-res').textContent.includes('invalid scores'), $('#ai-res').textContent);
@@ -253,15 +252,15 @@ const saveKey = async (key, prov = 'auto', model = '') => { $('#ai-prov').value 
   const busy503 = async () => ({ ok: false, status: 503, json: async () => ({ error: { message: 'high demand' } }) });
   await saveKey('AQ.fakeKey123'); calls.length = 0; queue.push(busy503, busy503);
   click('#ai-test'); await tick(80);
-  ok('503 x2 -> falls back to backup Gemini model and succeeds', calls.length === 3 && calls[0].body.model === 'gemini-3.8-flash' && calls[2].body.model === 'gemini-3.5-flash' && $('#ai-st').textContent.includes('Connected'), JSON.stringify(calls.map(x => x.body.model)) + $('#ai-st').textContent);
+  ok('503 x2 -> falls back to backup Gemini model and succeeds', calls.length === 3 && calls[0].body.model === 'gemini-2.5-flash' && calls[2].body.model === 'gemini-2.0-flash' && $('#ai-st').textContent.includes('Connected'), JSON.stringify(calls.map(x => x.body.model)) + $('#ai-st').textContent);
   calls.length = 0; queue.push(busy503, busy503);
-  await saveKey('AQ.fakeKey123', 'auto', 'gemini-3.8-flash'); calls.length = 0; queue.push(busy503, busy503);
+  await saveKey('AQ.fakeKey123', 'auto', 'gemini-2.5-flash'); calls.length = 0; queue.push(busy503, busy503);
   click('#ai-test'); await tick(80);
-  ok('custom model: retries once, no model switch, shows 503', calls.length === 2 && calls.every(x => x.body.model === 'gemini-3.8-flash') && $('#ai-st').textContent.includes('503'), $('#ai-st').textContent);
+  ok('custom model: retries once, no model switch, shows 503', calls.length === 2 && calls.every(x => x.body.model === 'gemini-2.5-flash') && $('#ai-st').textContent.includes('503'), $('#ai-st').textContent);
   queue.length = 0;
   await saveKey('AQ.fakeKey123'); calls.length = 0; queue.push(busy503, async (u) => ({ ok: true, status: 200, json: async () => wrap(u, 'OK') }));
   click('#ai-test'); await tick(80);
-  ok('503 then success on retry (same model)', calls.length === 2 && calls[1].body.model === 'gemini-3.8-flash' && $('#ai-st').textContent.includes('Connected'));
+  ok('503 then success on retry (same model)', calls.length === 2 && calls[1].body.model === 'gemini-2.5-flash' && $('#ai-st').textContent.includes('Connected'));
   // ---- AI vocabulary suggestions (real provider path) ----
   await saveKey('sk-ant-abc123'); tab('vocab'); type('#vc-topic', 'environment'); click('#vc-ai'); await tick();
   ok('AI vocab: 2 suggestions shown', d.querySelectorAll('#vc-sug .card').length === 2, $('#vc-sug').textContent);
@@ -316,12 +315,21 @@ const saveKey = async (key, prov = 'auto', model = '') => { $('#ai-prov').value 
   d.querySelector('.ol-mvar-btn[data-mvar="mcq"]').click();
   const mcqCount = d.querySelectorAll('.ol-mcq-opt').length;
   ok('Offline Reading Match A/B/C variations (sections, column, headings, mcq)', hasAllVar && hdCount === 7 && mcqCount === 24);
-  // 8. Listening & Speaking dataset pickers
+  // 8. Listening & Speaking dataset pickers + strict Listening grading + Escape closes Offline Lab
   d.querySelector('#ol-topbar .ol-tab[data-tab="listening"]').click();
   ok('Offline Listening dataset picker has 8 sections', $('#ol-lspick') && $('#ol-lspick').options.length === 8);
+  const lsInps = [...d.querySelectorAll('#ol-ls-transcript .ol-gap-input')];
+  if (lsInps.length) {
+    lsInps[0].value = 'ha'; // 2-char substring of 'Khalil' must NOT be accepted
+    lsInps[1].value = 'academic   preparation'; // whitespace-normalized exact match must pass
+    $('#ol-lscheck').click();
+  }
+  ok('Listening grading rejects 2-char substring and accepts normalized match', lsInps.length >= 2 && $('#ol-lsres').textContent.includes('1 / 5'));
   d.querySelector('#ol-topbar .ol-tab[data-tab="speaking"]').click();
   ok('Offline Speaking dataset pickers have 50 options each', $('#ol-sp1pick').options.length === 50 && (d.querySelector('.ol-sptab[data-sp="2"]').click(), $('#ol-sp2pick').options.length === 50) && (d.querySelector('.ol-sptab[data-sp="3"]').click(), $('#ol-sp3pick').options.length === 50));
-  $('#ol-close').click();
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  ok('Escape key closes Offline Lab', $('#ol-overlay').hidden);
+  ok('practice.js vocab has 50 unique words', new Set(w.PRACTICE.vocab.map(x => x.w.toLowerCase())).size === 50);
 
   // 9. Help & Support: navigation, manual, 11 FAQs, feedback validation & mailto, XSS escaping, developer profile
   click('#help-btn');

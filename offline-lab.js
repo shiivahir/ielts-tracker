@@ -15,6 +15,9 @@
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const wordCount = t => (t.trim().match(/\S+/g) || []).length;
   const roundBand = a => Math.round(a * 2) / 2;
+  const normAnswer = s => String(s || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().trim().replace(/\s+/g, ' ');
 
   /* ── timer utility ───────────────────────────────────────────────── */
   let timerInterval = null;
@@ -99,9 +102,10 @@
     .ol-self-check input[type=checkbox]{accent-color:#2d6a4f;width:16px;height:16px;flex-shrink:0;margin-top:2px}
     .ol-exam-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:28px}
     #ol-mock-section{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-    .ol-mock-card{background:#1a1916;border:1px solid #2d2c29;border-radius:12px;padding:20px;cursor:pointer;transition:.2s;text-align:center}
+    .ol-mock-card{background:#1a1916;border:1px solid #2d2c29;border-radius:12px;padding:20px;cursor:pointer;transition:.2s;text-align:center;width:100%;font:inherit;color:inherit;display:block}
     .ol-mock-card:hover{border-color:#2d6a4f;background:#1f2921}
-    .ol-mock-card.done-card{border-color:#2d6a4f;opacity:.6}
+    .ol-mock-card.done-card{border-color:#2d6a4f;opacity:.85}
+    .ol-btn:focus-visible,#ol-topbar .ol-tab:focus-visible,#ol-close:focus-visible,.ol-mock-card:focus-visible,.ol-select:focus-visible,textarea.ol-ta:focus-visible,.ol-gap-input:focus-visible{outline:2px solid #6ee7b7;outline-offset:2px}
     .ol-mock-icon{font-size:32px;margin-bottom:8px}
     .ol-mock-label{font-size:15px;font-weight:600;color:#f7f5f0;margin-bottom:4px}
     .ol-mock-dur{font-size:12px;color:#a09d98}
@@ -136,15 +140,15 @@
   document.head.insertAdjacentHTML('beforeend', `<style>${CSS}</style>`);
 
   const HTML = `
-  <div id="ol-overlay" hidden>
+  <div id="ol-overlay" role="dialog" aria-modal="true" aria-labelledby="ol-title" hidden>
     <div id="ol-topbar">
       <span id="ol-title">🧪 Offline Test Lab</span>
-      <button class="ol-tab on" data-tab="writing">✍️ Writing</button>
-      <button class="ol-tab" data-tab="reading">📖 Reading</button>
-      <button class="ol-tab" data-tab="listening">🎧 Listening</button>
-      <button class="ol-tab" data-tab="speaking">🎙️ Speaking</button>
-      <button class="ol-tab" data-tab="mock">📋 Full Mock</button>
-      <button id="ol-close" title="Close lab">×</button>
+      <button type="button" class="ol-tab on" data-tab="writing">✍️ Writing</button>
+      <button type="button" class="ol-tab" data-tab="reading">📖 Reading</button>
+      <button type="button" class="ol-tab" data-tab="listening">🎧 Listening</button>
+      <button type="button" class="ol-tab" data-tab="speaking">🎙️ Speaking</button>
+      <button type="button" class="ol-tab" data-tab="mock">📋 Full Mock</button>
+      <button type="button" id="ol-close" title="Close lab" aria-label="Close Offline Test Lab">×</button>
     </div>
     <div id="ol-body">
       <!-- content injected per tab -->
@@ -155,12 +159,43 @@
   /* ── topbar tab routing ───────────────────────────────────────────── */
   const overlay = $('#ol-overlay');
   const body = $('#ol-body');
+  let olLastTrigger = null;
+  let activeMockProgress = null;
 
-  window.openOfflineLab = function () { overlay.hidden = false; renderTab('writing'); };
-  $('#ol-close').onclick = () => { overlay.hidden = true; stopTimer(); };
+  function confirmLeaveMockIfNeeded() {
+    if (!activeMockProgress) return true;
+    const { doneCount, totalCount } = activeMockProgress;
+    if (doneCount > 0 && doneCount < totalCount && typeof window.confirm === 'function') {
+      return window.confirm('Leave your in-progress Mock Exam? Completed sections in this session will be reset.');
+    }
+    return true;
+  }
+
+  function closeOfflineLab() {
+    if (!confirmLeaveMockIfNeeded()) return;
+    activeMockProgress = null;
+    overlay.hidden = true;
+    stopTimer();
+    if (olLastTrigger && typeof olLastTrigger.focus === 'function') olLastTrigger.focus();
+  }
+
+  window.openOfflineLab = function () {
+    olLastTrigger = document.activeElement;
+    overlay.hidden = false;
+    renderTab('writing');
+    const closeBtn = $('#ol-close');
+    if (closeBtn) closeBtn.focus();
+  };
+  $('#ol-close').onclick = closeOfflineLab;
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !overlay.hidden) closeOfflineLab();
+  });
 
   $$('#ol-topbar .ol-tab').forEach(btn => {
     btn.onclick = () => {
+      if (btn.classList.contains('on')) return;
+      if (!confirmLeaveMockIfNeeded()) return;
+      activeMockProgress = null;
       $$('#ol-topbar .ol-tab').forEach(b => b.classList.remove('on'));
       btn.classList.add('on');
       renderTab(btn.dataset.tab);
@@ -225,7 +260,7 @@
 
       <div id="ol-wwrite" style="display:none">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <span style="font-size:12px;color:#a09d98">Your answer</span>
+          <label for="ol-wtext" style="font-size:12px;color:#a09d98">Your answer</label>
           <span id="ol-wwc" style="font-size:12px;color:#6ee7b7;font-weight:600">0 words</span>
         </div>
         <textarea class="ol-ta" id="ol-wtext" placeholder="Write your answer here..."></textarea>
@@ -313,7 +348,7 @@
       const LINKERS = ['however','moreover','furthermore','in addition','for example','for instance','on the other hand','as a result','therefore','in contrast','although','whereas','consequently','in conclusion','to sum up','overall'];
       const low = text.toLowerCase();
       const paras = text.split(/\n\s*\n/).filter(p => p.trim()).length;
-      const linkers = LINKERS.filter(l => low.includes(l)).length;
+      const linkers = LINKERS.filter(l => new RegExp('\\b' + l.replace(/\s+/g, '\\s+') + '\\b').test(low)).length;
       const sentences = text.split(/[.!?]+/).filter(s => s.trim()).length || 1;
       const avgSLen = Math.round(wc / sentences);
       const freq = {};
@@ -324,7 +359,7 @@
         { ok: paras >= (t === '1' ? 3 : 4), msg: `Paragraphs: ${paras} (aim for ${t === '1' ? 3 : 4}+)` },
         { ok: linkers >= 3, msg: `Different linking words used: ${linkers} (aim for 3+)` },
         { ok: t === '1' ? /overall|in summary|to sum up/.test(low) : /in conclusion|to sum up|to conclude|overall|in summary/.test(low), msg: t === '1' ? 'Has an overview sentence' : 'Has a clear conclusion' },
-        { ok: avgSLen >= 12 && avgSLen <= 30, msg: `Average sentence length: ${avgSLen} words (12–30 recommended)` },
+        { ok: avgSLen >= 12 && avgSLen <= 28, msg: `Average sentence length: ${avgSLen} words (12–28 recommended)` },
         { ok: !top || top[1] <= 6, msg: top ? `Most repeated word: "${top[0]}" ×${top[1]} (try synonyms if over 6)` : 'Word variety looks fine' }
       ];
       const passed = checks.filter(c => c.ok).length;
@@ -347,7 +382,7 @@
         const c = rubric[k] || { name: k, bands: { 5: '—', 6: '—', 7: '—', 8: '—' } };
         rubricHTML += `<div class="ol-rubric-row">
           <div class="ol-rubric-cell head" style="font-size:10px">${esc(c.name)}<br>
-            <select id="ol-rb-${k}" style="margin-top:4px;width:100%">
+            <select id="ol-rb-${k}" aria-label="${esc(c.name)} band rating" style="margin-top:4px;width:100%">
               <option value="">Rate</option>
               ${[5,6,7,8].map(b => `<option value="${b}">Band ${b}</option>`).join('')}
             </select>
@@ -583,11 +618,11 @@
 
     const answers = {};
     if (type !== 'blanks') {
-      $$('.ol-ropt').forEach(btn => {
+      $$('.ol-ropt', $('#ol-rbox')).forEach(btn => {
         btn.onclick = () => {
           const q = btn.dataset.q;
           answers[q] = btn.dataset.val;
-          $$(`[data-q="${q}"]`).forEach(b => b.classList.remove('ol-ropt-sel'));
+          $$(`[data-q="${q}"]`, $('#ol-rbox')).forEach(b => b.classList.remove('ol-ropt-sel'));
           btn.classList.add('ol-ropt-sel');
         };
       });
@@ -681,8 +716,8 @@
           <div id="ol-ls-transcript">
             ${gf.transcript.map((line, li) => {
               const colorKey = speakerColors[line.speaker] || 'S';
-              const text = line.text.replace(/_+\((\d+)\)_+/g, (_, num) =>
-                `<input class="ol-gap-input" data-gap="${num}" placeholder="(${num})" maxlength="50">`);
+              const text = esc(line.text).replace(/_+\((\d+)\)_+/g, (_, num) =>
+                `<input class="ol-gap-input" data-gap="${esc(num)}" placeholder="(${esc(num)})" maxlength="50" aria-label="Listening gap ${esc(num)}">`);
               return `<div style="margin-bottom:12px;display:flex;gap:8px">
                 <span class="ol-speaker ol-speaker-${colorKey}">${esc(line.speaker)}</span>
                 <span style="color:#f0ede6">${text}</span>
@@ -717,16 +752,16 @@
           let correct = 0;
           inputs.forEach(inp => {
             const gapNum = inp.dataset.gap;
-            const expected = (gf.answers[parseInt(gapNum) - 1] || '').toLowerCase().trim();
-            const given = inp.value.toLowerCase().trim();
-            const ok = given === expected || (given.length >= 2 && expected.includes(given));
+            const expected = normAnswer(gf.answers[parseInt(gapNum, 10) - 1] || '');
+            const given = normAnswer(inp.value);
+            const ok = Boolean(given && expected && given === expected);
             inp.classList.toggle('ol-correct', ok);
             inp.classList.toggle('ol-wrong', !ok && given.length > 0);
             if (ok) correct++;
           });
           const total = gf.answers.length;
-          const pc = Math.round(correct / total * 100);
-          const scaledBand = (PR().listeningBand || ((n) => n >= 30 ? 7 : 6))(Math.round(correct / total * 40));
+          const pc = total ? Math.round(correct / total * 100) : 0;
+          const scaledBand = (PR().listeningBand || ((n) => n >= 30 ? 7 : 6))(total ? Math.round(correct / total * 40) : 0);
           $('#ol-lsres').innerHTML = `<div style="margin-top:12px;padding:12px 16px;background:#0d0c0b;border-radius:8px">
             <b style="color:#6ee7b7">${correct} / ${total} correct</b> (${pc}%) — estimated band ~<b>${scaledBand}</b>
             <div style="margin-top:8px">${gf.answers.map((a, i) => `<div style="font-size:12px;color:#a09d98">(${i+1}) ${esc(a)}</div>`).join('')}</div>
@@ -829,7 +864,7 @@
           <button class="ol-btn ol-btn-primary" id="ol-sp2speak" disabled>🎙 Start speaking (2 min)</button>
           <span class="ol-timer" id="ol-sp2display" style="font-size:24px;display:none">—</span>
         </div>
-        <textarea placeholder="Use this space for notes during preparation..." class="ol-ta" style="min-height:80px" id="ol-sp2notes"></textarea>
+        <textarea placeholder="Use this space for notes during preparation..." aria-label="Part 2 preparation notes" class="ol-ta" style="min-height:80px" id="ol-sp2notes"></textarea>
       </div>
       <div id="ol-sp2model" style="display:none" class="ol-card">
         <h3>Model Answer</h3>
@@ -903,12 +938,12 @@
       <p class="ol-sub">3 complete curated IELTS exams — each with 3 reading passages (~40 Qs), 4 listening sections, writing & speaking. Official timings. No internet needed.</p>
       <div class="ol-exam-grid">
         ${exams.map((ex,i)=>`
-          <div class="ol-mock-card" data-examidx="${i}" style="cursor:pointer">
+          <button type="button" class="ol-mock-card" data-examidx="${i}">
             <div class="ol-mock-icon">📄</div>
             <div class="ol-mock-label">${esc(ex.label)}</div>
             <div class="ol-mock-dur">4 sections · ~3 hrs</div>
             <div style="font-size:11px;color:#6ee7b7;margin-top:6px">Click to start</div>
-          </div>`).join('')}
+          </button>`).join('')}
       </div>
       <div id="ol-mock-exam-area" style="display:none">
         <div class="ol-card" style="margin-bottom:16px">
@@ -944,6 +979,7 @@
 
   function loadExam(exam, sections) {
     const done = {};
+    activeMockProgress = { doneCount: 0, totalCount: sections.length };
     const area = $('#ol-mock-exam-area');
     area.style.display = '';
     $('#ol-mock-exam-title').textContent = exam.label;
@@ -953,12 +989,12 @@
     $('#ol-mock-report').innerHTML = '';
 
     $('#ol-mock-section').innerHTML = sections.map(s=>`
-      <div class="ol-mock-card" id="ol-mc-${s.id}" data-sid="${s.id}">
+      <button type="button" class="ol-mock-card" id="ol-mc-${s.id}" data-sid="${s.id}">
         <div class="ol-mock-icon">${s.icon}</div>
         <div class="ol-mock-label">${esc(s.label)}</div>
         <div class="ol-mock-dur">${s.duration} minutes</div>
         <div id="ol-mc-status-${s.id}" style="margin-top:8px;font-size:12px;color:#a09d98">Not started</div>
-      </div>`).join('');
+      </button>`).join('');
 
     area.scrollIntoView({ behavior:'smooth', block:'start' });
 
@@ -969,11 +1005,16 @@
         if (!sec || done[sid]) return;
         startMockSection(sec, exam, (result) => {
           done[sid] = result;
+          activeMockProgress = { doneCount: Object.keys(done).length, totalCount: sections.length };
           $(`#ol-mc-status-${sid}`).textContent = 'Completed ✓';
           card.classList.add('done-card');
+          card.disabled = true;
           card.style.borderColor = '#2d6a4f';
           $('#ol-mock-active').style.display = 'none';
-          if (Object.keys(done).length === sections.length) showMockReport(done, sections);
+          if (Object.keys(done).length === sections.length) {
+            activeMockProgress = null;
+            showMockReport(done, sections);
+          }
         });
       };
     });
@@ -996,7 +1037,7 @@
         }
       }
       picked.forEach(p => {
-        if ((p.type || 'tfng') !== 'blanks') p.questions.forEach(q => { q.answer = String(q.answer).toUpperCase().trim(); });
+        if ((p.type || 'tfng') !== 'blanks' && p.matchType !== 'headings') p.questions.forEach(q => { q.answer = String(q.answer).toUpperCase().trim(); });
       });
       const totalQs = picked.reduce((s,p) => s+p.questions.length, 0);
 
@@ -1006,43 +1047,59 @@
           <p style="font-size:12px;color:#a09d98">${esc(sec.instructions)}</p>
           <p style="font-size:12px;color:#a09d98">This exam: <b style="color:#6ee7b7">${totalQs} questions</b> across ${picked.length} passages (T/F/NG, Fill in Blanks &amp; Match A/B/C).</p>
           <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
-            <button class="ol-btn ol-btn-danger" id="ol-mock-start">▶ Start timer &amp; begin</button>
+            <button type="button" class="ol-btn ol-btn-danger" id="ol-mock-start">▶ Start timer &amp; begin</button>
             <span class="ol-timer" id="ol-mock-timer" style="font-size:24px;display:none">—</span>
           </div>
         </div>
         <div id="ol-mock-reading-body" style="display:none">
           ${picked.map((p,pi)=>{
             const ptype = p.type || 'tfng';
+            const mtype = p.matchType || 'sections';
             const opts = ptype === 'matching' ? (p.options || ['A','B','C']) : ['TRUE','FALSE','NOT GIVEN'];
             const instr = ptype === 'blanks'
               ? `<div class="ol-badge ol-badge-warn" style="margin-bottom:12px">${esc(p.wordLimit || 'NO MORE THAN TWO WORDS')} from the passage</div>`
               : ptype === 'matching' && p.prompt
                 ? `<div class="ol-badge ol-badge-ok" style="margin-bottom:12px">${esc(p.prompt)}</div>`
                 : '';
+            const colBox = (ptype === 'matching' && Array.isArray(p.columnList) && p.columnList.length)
+              ? `<div class="ol-col-box">${p.columnList.map(c => `<div class="ol-col-item"><b>${esc(c.id)}.</b> ${esc(c.label)}</div>`).join('')}</div>`
+              : '';
             const passageHtml = formatReadingPassageHTML(p);
             return `
             <div class="ol-card">
               <h3>${esc(p.label || 'Passage '+(pi+1))}</h3>
               <div style="font-size:13px;line-height:1.9;color:#f0ede6;margin-bottom:16px">${passageHtml}</div>
+              ${colBox}
               ${instr}
               ${p.questions.map((q,qi)=>{
                 if (ptype === 'blanks') {
                   const line = esc(q.q).replace(/_+\((\d+)\)_+/g, (_, num) =>
-                    `<input class="ol-gap-input ol-mock-rblank" data-mblank="${pi}-${qi}" placeholder="(${num})" maxlength="40" aria-label="Mock reading blank ${num}">`);
+                    `<input class="ol-gap-input ol-mock-rblank" data-mblank="${pi}-${qi}" placeholder="(${esc(num)})" maxlength="40" aria-label="Mock reading blank ${esc(num)}">`);
                   return `<div style="margin-bottom:12px;font-size:13px;color:#f0ede6;line-height:2"><b>${qi+1}.</b> ${line}</div>`;
+                }
+                if (ptype === 'matching' && mtype === 'mcq' && Array.isArray(q.choices)) {
+                  return `<div style="margin-bottom:12px">
+                    <div style="font-size:13px;color:#f0ede6;margin-bottom:6px"><b>${qi+1}.</b> ${esc(q.q)}</div>
+                    <div>
+                      ${q.choices.map((ch, ci) => {
+                        const letter = opts[ci] || String.fromCharCode(65 + ci);
+                        return `<button type="button" class="ol-btn ol-btn-secondary ol-mcq-opt" data-mp="${pi}-${qi}" data-mval="${esc(letter)}">${esc(ch)}</button>`;
+                      }).join('')}
+                    </div>
+                  </div>`;
                 }
                 return `<div style="margin-bottom:12px">
                   <div style="font-size:13px;color:#f0ede6;margin-bottom:6px"><b>${qi+1}.</b> ${esc(q.q)}</div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap">
                     ${opts.map(opt=>
-                      `<button class="ol-btn ol-btn-secondary" style="font-size:11px;padding:5px 10px" data-mp="${pi}-${qi}" data-mval="${esc(opt)}">${esc(opt)}</button>`
+                      `<button type="button" class="ol-btn ol-btn-secondary" style="font-size:11px;padding:5px 10px" data-mp="${pi}-${qi}" data-mval="${esc(opt)}">${esc(opt)}</button>`
                     ).join('')}
                   </div>
                 </div>`;
               }).join('')}
             </div>`;
           }).join('')}
-          <button class="ol-btn ol-btn-primary" id="ol-mock-rdone" style="margin-top:8px">Submit Reading</button>
+          <button type="button" class="ol-btn ol-btn-primary" id="ol-mock-rdone" style="margin-top:8px">Submit Reading</button>
         </div>
       `;
       $('#ol-mock-start').onclick = () => {
@@ -1051,11 +1108,11 @@
         $('#ol-mock-reading-body').style.display = '';
         $('#ol-mock-start').disabled = true;
         const answers = {};
-        $$('[data-mp]').forEach(btn => {
+        $$('[data-mp]', box).forEach(btn => {
           btn.onclick = () => {
             const key = btn.dataset.mp;
             answers[key] = btn.dataset.mval;
-            $$(`[data-mp="${key}"]`).forEach(b => b.classList.remove('ol-ropt-sel'));
+            $$(`[data-mp="${key}"]`, box).forEach(b => b.classList.remove('ol-ropt-sel'));
             btn.classList.add('ol-ropt-sel');
           };
         });
@@ -1069,14 +1126,14 @@
               total++;
               if (ptype === 'blanks') {
                 const inp = $(`.ol-mock-rblank[data-mblank="${pi}-${qi}"]`);
-                const given = inp ? inp.value.trim().toLowerCase().replace(/\s+/g, ' ') : '';
-                if (given && given === String(q.answer).trim().toLowerCase()) correct++;
-              } else if (answers[`${pi}-${qi}`] === q.answer) {
+                const given = inp ? normAnswer(inp.value) : '';
+                if (given && given === normAnswer(q.answer)) correct++;
+              } else if (normAnswer(answers[`${pi}-${qi}`]) === normAnswer(q.answer)) {
                 correct++;
               }
             });
           });
-          const scaled = Math.round(correct/total*40);
+          const scaled = total ? Math.round(correct/total*40) : 0;
           const band = (PR().readingBand||(()=>6))(scaled);
           onComplete({ section:'Reading', correct, total, scaled, band });
         }
@@ -1104,8 +1161,8 @@
           ${lsSet.map((section,si)=>{
             const gf=section.gapFill;
             const transcript=gf.transcript.map(line=>{
-              const text=line.text.replace(/_+\((\d+)\)_+/g,(_,num)=>
-                `<input class="ol-gap-input ol-mock-ls-gap" data-sec="${si}" data-gap="${num}" placeholder="(${num})" maxlength="60" style="width:120px;padding:3px 6px;background:#0d0c0b;border:1px solid #2d2c29;border-radius:4px;color:#f0ede6;font-size:12px">`);
+              const text=esc(line.text).replace(/_+\((\d+)\)_+/g,(_,num)=>
+                `<input class="ol-gap-input ol-mock-ls-gap" data-sec="${si}" data-gap="${esc(num)}" placeholder="(${esc(num)})" maxlength="60" aria-label="Section ${si + 1} gap ${esc(num)}" style="width:120px;padding:3px 6px;background:#0d0c0b;border:1px solid #2d2c29;border-radius:4px;color:#f0ede6;font-size:12px">`);
               return `<div style="margin-bottom:8px"><b style="color:#6ee7b7;font-size:12px">${esc(line.speaker)}: </b><span style="color:#f0ede6">${text}</span></div>`;
             }).join('');
             return `<div class="ol-card" style="margin-top:12px">
@@ -1132,12 +1189,12 @@
               total++;
               const inp=document.querySelector(`.ol-mock-ls-gap[data-sec="${si}"][data-gap="${ai+1}"]`);
               if (!inp) return;
-              const given=inp.value.toLowerCase().trim();
-              const exp=expected.toLowerCase().trim();
-              if (given===exp||(given.length>=2&&exp.includes(given))) correct++;
+              const given=normAnswer(inp.value);
+              const exp=normAnswer(expected);
+              if (given && exp && given===exp) correct++;
             });
           });
-          const scaled=Math.round(correct/total*40);
+          const scaled=total ? Math.round(correct/total*40) : 0;
           const band=(PR().listeningBand||(()=>6))(scaled);
           onComplete({ section:'Listening', correct, total, scaled, band });
         }
@@ -1162,13 +1219,13 @@
           <div class="ol-card">
             <h3>Task 1 — 20 min · 150+ words</h3>
             <div style="color:#f0ede6;font-size:13px;line-height:1.8;margin-bottom:10px;white-space:pre-line">${esc(t1prompt)}</div>
-            <textarea class="ol-ta" id="ol-mock-t1" placeholder="Write your Task 1 answer here..."></textarea>
+            <textarea class="ol-ta" id="ol-mock-t1" aria-label="Mock Writing Task 1 answer" placeholder="Write your Task 1 answer here..."></textarea>
             <div id="ol-mock-t1wc" style="font-size:12px;color:#6ee7b7;margin-top:4px">0 words</div>
           </div>
           <div class="ol-card">
             <h3>Task 2 — 40 min · 250+ words</h3>
             <div style="color:#f0ede6;font-size:13px;line-height:1.8;margin-bottom:10px;white-space:pre-line">${esc(t2prompt)}</div>
-            <textarea class="ol-ta" id="ol-mock-t2" placeholder="Write your Task 2 answer here..."></textarea>
+            <textarea class="ol-ta" id="ol-mock-t2" aria-label="Mock Writing Task 2 answer" placeholder="Write your Task 2 answer here..."></textarea>
             <div id="ol-mock-t2wc" style="font-size:12px;color:#6ee7b7;margin-top:4px">0 words</div>
           </div>
           <button class="ol-btn ol-btn-primary" id="ol-mock-wrdone" style="margin-top:8px">Submit Writing</button>
@@ -1263,7 +1320,7 @@
       <div class="ol-card">
         <h3>🎉 Mock Exam Complete!</h3>
         ${overall ? `<div style="text-align:center;padding:16px 0;border-bottom:1px solid #2d2c29;margin-bottom:16px">
-          <div style="font-size:12px;color:#a09d98;margin-bottom:4px">Estimated Overall Band (auto-scored sections)</div>
+          <div style="font-size:12px;color:#a09d98;margin-bottom:4px">Estimated Listening + Reading Average (auto-scored sections only)</div>
           <div style="font-family:'DM Serif Display',serif;font-size:52px;color:#6ee7b7;line-height:1">${overall}</div>
         </div>` : ''}
         <p style="color:#a09d98;font-size:13px;margin-bottom:16px">Listening & Reading are auto-scored. Writing & Speaking require self-assessment.</p>

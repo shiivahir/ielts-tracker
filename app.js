@@ -52,8 +52,15 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 let data = {};
 let currentDay = 1;
 
-function loadData() { try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) data = JSON.parse(raw); } catch(e) {} }
-function saveData() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch(e) {} }
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed;
+  } catch (e) {}
+}
+function saveData() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {} }
 
 function cleanBand(s) {
   const t = String(s == null ? '' : s).trim();
@@ -90,8 +97,12 @@ function validateBandInputs() {
 }
 
 function setSkill(sk, val, btn) {
-  document.querySelectorAll(`#sk-${sk} .skill-btn`).forEach(b => b.className = 'skill-btn');
+  document.querySelectorAll(`#sk-${sk} .skill-btn`).forEach(b => {
+    b.className = 'skill-btn';
+    b.setAttribute('aria-pressed', 'false');
+  });
   btn.className = 'skill-btn ' + val;
+  btn.setAttribute('aria-pressed', 'true');
   if (!data[currentDay]) data[currentDay] = {};
   if (!data[currentDay].skills) data[currentDay].skills = {};
   data[currentDay].skills[sk] = val;
@@ -124,13 +135,21 @@ function showDay(d) {
   validateBandInputs();
   ['l','r','w','s'].forEach(sk => {
     document.querySelectorAll(`#sk-${sk} .skill-btn`).forEach(b => {
-      b.className = 'skill-btn';
-      if (day.skills && day.skills[sk] && b.textContent.toLowerCase() === day.skills[sk]) b.className = 'skill-btn ' + day.skills[sk];
+      const match = !!(day.skills && day.skills[sk] && b.textContent.toLowerCase() === day.skills[sk]);
+      b.className = match ? 'skill-btn ' + day.skills[sk] : 'skill-btn';
+      b.setAttribute('aria-pressed', String(match));
     });
   });
-  document.querySelectorAll('.day-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.day-item').forEach(el => {
+    el.classList.remove('active');
+    el.removeAttribute('aria-current');
+  });
   const item = document.getElementById('ditem-' + d);
-  if (item) { item.classList.add('active'); item.scrollIntoView && item.scrollIntoView({block:'nearest'}); }
+  if (item) {
+    item.classList.add('active');
+    item.setAttribute('aria-current', 'page');
+    item.scrollIntoView && item.scrollIntoView({block:'nearest'});
+  }
   const mSel = document.getElementById('mobile-day-select');
   if (mSel) mSel.value = String(d);
   document.getElementById('save-btn').textContent = 'Mark Day Complete';
@@ -166,12 +185,14 @@ function renderSidebar() {
     for (let d = ph.days[0]; d <= ph.days[1]; d++) {
       const day = data[d] || {};
       const ov = cleanBand(day.ov);
-      const div = document.createElement('div');
-      div.className = 'day-item' + (day.done ? ' done' : '') + (d === currentDay ? ' active' : '');
-      div.id = 'ditem-' + d;
-      div.onclick = () => showDay(d);
-      div.innerHTML = `<div class="day-item-num">${d}</div><div class="day-item-info"><div class="day-item-name">${esc(DAY_NAMES[d-1])}</div><div class="day-item-band">${ov ? 'Band ' + esc(ov) : day.done ? 'Done' : ''}</div></div>`;
-      sb.appendChild(div);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'day-item' + (day.done ? ' done' : '') + (d === currentDay ? ' active' : '');
+      btn.id = 'ditem-' + d;
+      if (d === currentDay) btn.setAttribute('aria-current', 'page');
+      btn.onclick = () => showDay(d);
+      btn.innerHTML = `<div class="day-item-num">${d}</div><div class="day-item-info"><div class="day-item-name">${esc(DAY_NAMES[d-1])}</div><div class="day-item-band">${ov ? 'Band ' + esc(ov) : day.done ? 'Done' : ''}</div></div>`;
+      sb.appendChild(btn);
     }
   });
   syncMobileDaySelect();
@@ -208,18 +229,24 @@ function renderChart() {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const W = canvas.parentElement.clientWidth || 600, H = 140;
-  canvas.width = W; canvas.height = H;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.height = H + 'px';
+  if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
   const entries = [];
   for (let d = 1; d <= 30; d++) if (data[d] && data[d].done) { const ov = cleanBand(data[d].ov); if (ov) { const v = parseFloat(ov); if (!isNaN(v)) entries.push({d, v}); } }
-  const pad = {l:36, r:20, t:16, b:24}, cw = W - pad.l - pad.r, ch = H - pad.t - pad.b, minV = 4, maxV = 9;
+  const pad = {l:36, r:20, t:16, b:24}, cw = W - pad.l - pad.r, ch = H - pad.t - pad.b;
+  const minEntry = entries.length ? Math.min(...entries.map(e => e.v)) : 4;
+  const minV = minEntry < 4 ? Math.max(0, Math.floor(minEntry)) : 4, maxV = 9;
+  const ticks = minV < 4 ? [minV, Math.round((minV + 9) / 2), 9] : [5, 6, 7, 8, 9];
   ctx.strokeStyle = '#e2ddd5'; ctx.lineWidth = .5;
-  [5,6,7,8,9].forEach(v => {
+  ticks.forEach(v => {
     const y = pad.t + ch - ((v - minV)/(maxV - minV))*ch;
     ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-    ctx.fillStyle = '#a09d98'; ctx.font = '10px DM Sans'; ctx.textAlign = 'right'; ctx.fillText(v, pad.l - 5, y + 3);
+    ctx.fillStyle = '#a09d98'; ctx.font = '10px "DM Sans", sans-serif'; ctx.textAlign = 'right'; ctx.fillText(v, pad.l - 5, y + 3);
   });
-  if (entries.length < 2) { ctx.fillStyle = '#a09d98'; ctx.font = '12px DM Sans'; ctx.textAlign = 'center'; ctx.fillText('Complete more days to see your progress chart', W/2, H/2); return; }
+  if (entries.length < 2) { ctx.fillStyle = '#a09d98'; ctx.font = '12px "DM Sans", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Complete more days to see your progress chart', W/2, H/2); return; }
   // Safe x-scale: avoid division by zero when all entries share the same day
   const minD = entries[0].d, maxD = entries[entries.length - 1].d;
   const dayRange = (maxD - minD) || 1;
@@ -237,23 +264,32 @@ function renderChart() {
     ctx.beginPath(); ctx.arc(xScale(e.d), yScale(e.v), 4, 0, Math.PI*2); ctx.fillStyle = '#2d6a4f'; ctx.fill();
     ctx.beginPath(); ctx.arc(xScale(e.d), yScale(e.v), 2, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
   });
-  ctx.fillStyle = '#a09d98'; ctx.font = '9px DM Sans'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#a09d98'; ctx.font = '9px "DM Sans", sans-serif'; ctx.textAlign = 'center';
   entries.forEach(e => ctx.fillText('D'+e.d, xScale(e.d), H - 4));
+}
+
+function csvSafeCell(val) {
+  let s = String(val == null ? '' : val);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return `"${s.replace(/"/g, '""')}"`;
 }
 
 function exportCSV() {
   const rows = [['Day','Focus','Task 1','Task 2','Writing Overall','Listening Band','Reading Band','Est. Overall Band','Listening Skill','Reading Skill','Writing Skill','Speaking Skill','Notes']];
   for (let d = 1; d <= 30; d++) {
     const day = data[d] || {}, sk = day.skills || {};
-    rows.push([d, DAY_NAMES[d-1], cleanBand(day.t1), cleanBand(day.t2), cleanBand(day.wr), cleanBand(day.li), cleanBand(day.rd), cleanBand(day.ov), sk.l||'', sk.r||'', sk.w||'', sk.s||'', (day.notes||'').replace(/\n/g,' ').replace(/"/g,'""')]);
+    rows.push([d, DAY_NAMES[d-1], cleanBand(day.t1), cleanBand(day.t2), cleanBand(day.wr), cleanBand(day.li), cleanBand(day.rd), cleanBand(day.ov), sk.l||'', sk.r||'', sk.w||'', sk.s||'', (day.notes||'').replace(/[\r\n]+/g,' ')]);
   }
-  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  const csv = rows.map(r => r.map(csvSafeCell).join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.href = url;
   a.download = 'IELTS_30Day_Tracker.csv';
   a.click();
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 1000);
 }
 
 loadData(); renderSidebar(); showDay(1); renderProgress(); renderReview(); renderChart();
-window.addEventListener('resize', renderChart);
+let resizeTimer = null;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderChart, 150); });
 

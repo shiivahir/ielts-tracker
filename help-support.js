@@ -382,7 +382,16 @@
 
   $('#hs-close').onclick = closeHelpSupport;
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !overlay.hidden) closeHelpSupport();
+    if (overlay.hidden) return;
+    if (e.key === 'Escape') { closeHelpSupport(); return; }
+    if (e.key === 'Tab') {
+      const focusables = $$('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])', overlay)
+        .filter(el => !el.closest('[hidden]'));
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
   });
 
   $$('.hs-tab').forEach(btn => {

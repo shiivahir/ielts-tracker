@@ -605,7 +605,7 @@
       { w: 'offset',         m: 'to compensate for something with an equal advantage', ex: 'Companies buy carbon credits to offset their emissions.',        col: 'offset emissions / costs / losses' },
       { w: 'analogous',      m: 'comparable in some way',                             ex: 'The situation is analogous to the financial crisis of 2008.',      col: 'analogous to / analogous situation / process' },
       { w: 'integrity',      m: 'honesty and strong moral principles',                ex: 'Academic integrity must be maintained in all research.',           col: 'academic / personal / professional integrity' },
-      { w: 'tenure',         m: 'the right to hold a position permanently',           ex: 'University professors with tenure have greater job security.',     col: 'academic tenure / job tenure' },
+      { w: 'autonomous',     m: 'acting independently and making own decisions',      ex: 'Autonomous vehicles rely on sensors and real-time software.',    col: 'autonomous vehicle / region / learning' },
       { w: 'multifaceted',   m: 'having many different aspects',                      ex: 'Climate change is a multifaceted problem requiring multiple solutions.', col: 'multifaceted problem / approach / challenge' },
       { w: 'accountability', m: 'being responsible for actions and their consequences', ex: 'Greater accountability is needed in public spending.',           col: 'government / corporate accountability / hold to account' },
       { w: 'susceptible',    m: 'likely to be influenced by or harmed by something',  ex: 'Young children are more susceptible to advertising messages.',     col: 'susceptible to disease / influence / pressure' },
